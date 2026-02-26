@@ -1,0 +1,24 @@
+fastapi
+uvicorn[standard]
+SQLAlchemy
+alembic
+pydantic
+pydantic-settings
+email-validator
+python-jose[cryptography]
+passlib[bcrypt]
+bcrypt
+python-multipart
+httpx
+celery
+redis
+# Email
+python-dotenv
+jinja2
+# File storage
+boto3
+# MongoDB
+pymongo
+motor
+# For SQLite (development) - comment out and use psycopg2-binary for PostgreSQL in production
+psycopg2-binary
