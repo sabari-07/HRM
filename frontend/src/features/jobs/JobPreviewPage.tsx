@@ -28,6 +28,7 @@ interface Job {
   country: string;
   description?: string;
   created_at: string;
+  pipeline_stages?: string[];
 }
 
 interface Candidate {
@@ -63,30 +64,28 @@ export const JobPreviewPage = () => {
 
   // Calculate pipeline stage counts from candidates
   const getPipelineStages = (): PipelineStage[] => {
-    const stageCounts: { [key: string]: number } = {
-      "Sourced": 0,
-      "Screening": 0,
-      "Interview": 0,
-      "Offered": 0,
-      "Hired": 0,
-      "Disqualified": 0,
-    };
+    // Get stages from job data or use default
+    const stages = job?.pipeline_stages || ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"];
+    
+    const stageCounts: { [key: string]: number } = {};
+    
+    // Initialize all stages with 0
+    stages.forEach(stage => {
+      stageCounts[stage] = 0;
+    });
 
+    // Count candidates in each stage
     candidates.forEach(candidate => {
-      const stage = candidate.current_stage || "Sourced";
+      const stage = candidate.current_stage || stages[0]; // Default to first stage
       if (stageCounts.hasOwnProperty(stage)) {
         stageCounts[stage]++;
       }
     });
 
-    return [
-      { name: "Sourced", count: stageCounts["Sourced"] },
-      { name: "Screening", count: stageCounts["Screening"] },
-      { name: "Interview", count: stageCounts["Interview"] },
-      { name: "Offered", count: stageCounts["Offered"] },
-      { name: "Hired", count: stageCounts["Hired"] },
-      { name: "Disqualified", count: stageCounts["Disqualified"] },
-    ];
+    return stages.map(stage => ({
+      name: stage,
+      count: stageCounts[stage]
+    }));
   };
 
   const pipelineStages = getPipelineStages();
@@ -160,10 +159,14 @@ export const JobPreviewPage = () => {
   };
 
   const handleViewCandidate = (candidateId: string | number) => {
+    // Create list of candidate IDs for navigation
+    const candidateIds = candidates.map(c => String(c.id));
+    
     navigate(`/app/${orgSlug}/candidates/${candidateId}`, {
       state: { 
         from: `/app/${orgSlug}/jobs/${jobId}/preview`,
-        jobId: jobId
+        jobId: jobId,
+        candidatesList: candidateIds
       }
     });
   };

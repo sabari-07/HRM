@@ -38,6 +38,8 @@ export const JobInformationStage = ({ data, onNext, onCancel }: Props) => {
   const [showSkillsAI, setShowSkillsAI] = useState(false);
   const [showDescriptionAI, setShowDescriptionAI] = useState(false);
   const [skillInput, setSkillInput] = useState("");
+  const [isGeneratingSkills, setIsGeneratingSkills] = useState(false);
+  const [isGeneratingDescription, setIsGeneratingDescription] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +68,98 @@ export const JobInformationStage = ({ data, onNext, onCancel }: Props) => {
       ...formData,
       skills: formData.skills.filter((s) => s !== skill),
     });
+  };
+
+  const handleGenerateSkills = async () => {
+    if (!formData.posting_title || !formData.job_title || !formData.department || !formData.industry) {
+      alert("Please fill in Posting Title, Job Title, Department, and Industry first");
+      return;
+    }
+
+    setIsGeneratingSkills(true);
+    try {
+      const response = await fetch("http://localhost:8000/api/v1/ai/generate-skills", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("access_token")}`
+        },
+        body: JSON.stringify({
+          posting_title: formData.posting_title,
+          job_title: formData.job_title,
+          department: formData.department,
+          industry: formData.industry,
+          education: formData.education
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate skills");
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, skills: data.skills });
+      setShowSkillsAI(false);
+    } catch (error) {
+      console.error("Error generating skills:", error);
+      alert("Failed to generate skills. Please check your AWS Bedrock configuration.");
+    } finally {
+      setIsGeneratingSkills(false);
+    }
+  };
+
+  const handleGenerateDescription = async () => {
+    if (!formData.posting_title || !formData.job_title || !formData.department || 
+        !formData.industry || !formData.address || !formData.city || 
+        !formData.country || !formData.state_province || !formData.postal_code) {
+      alert("Please fill in all required fields (including complete address) first");
+      return;
+    }
+
+    setIsGeneratingDescription(true);
+    try {
+      const response = await fetch("http://localhost:8000/api/v1/ai/generate-job-description", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${localStorage.getItem("access_token")}`
+        },
+        body: JSON.stringify({
+          posting_title: formData.posting_title,
+          job_title: formData.job_title,
+          department: formData.department,
+          industry: formData.industry,
+          job_type: formData.job_type,
+          work_mode: formData.work_mode,
+          number_of_vacancies: formData.number_of_vacancies,
+          work_experience_level: formData.work_experience_level,
+          education: formData.education,
+          address: formData.address,
+          city: formData.city,
+          state_province: formData.state_province,
+          postal_code: formData.postal_code,
+          country: formData.country,
+          skills: formData.skills,
+          salary_min: formData.salary_min,
+          salary_max: formData.salary_max,
+          salary_type: formData.salary_type,
+          currency: formData.currency
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to generate job description");
+      }
+
+      const data = await response.json();
+      setFormData({ ...formData, description: data.description });
+      setShowDescriptionAI(false);
+    } catch (error) {
+      console.error("Error generating description:", error);
+      alert("Failed to generate job description. Please check your AWS Bedrock configuration.");
+    } finally {
+      setIsGeneratingDescription(false);
+    }
   };
 
   return (
@@ -304,11 +398,12 @@ export const JobInformationStage = ({ data, onNext, onCancel }: Props) => {
           </h2>
           <button
             type="button"
-            onClick={() => setShowSkillsAI(true)}
-            className="flex items-center gap-2 px-4 py-2 text-primary-600 border border-primary-600 rounded-lg hover:bg-primary-50"
+            onClick={handleGenerateSkills}
+            disabled={isGeneratingSkills}
+            className="flex items-center gap-2 px-4 py-2 text-primary-600 border border-primary-600 rounded-lg hover:bg-primary-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Sparkles size={16} />
-            Generate Skills
+            {isGeneratingSkills ? "Generating..." : "Generate Skills"}
           </button>
         </div>
 
@@ -447,11 +542,12 @@ export const JobInformationStage = ({ data, onNext, onCancel }: Props) => {
           <h2 className="text-xl font-semibold">Job Description</h2>
           <button
             type="button"
-            onClick={() => setShowDescriptionAI(true)}
-            className="flex items-center gap-2 px-4 py-2 text-primary-600 border border-primary-600 rounded-lg hover:bg-primary-50"
+            onClick={handleGenerateDescription}
+            disabled={isGeneratingDescription}
+            className="flex items-center gap-2 px-4 py-2 text-primary-600 border border-primary-600 rounded-lg hover:bg-primary-50 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Sparkles size={16} />
-            Generate Job Description
+            {isGeneratingDescription ? "Generating..." : "Generate Job Description"}
           </button>
         </div>
 

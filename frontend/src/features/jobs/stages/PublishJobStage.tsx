@@ -6,7 +6,7 @@ import { JobFormData } from "../CreateJobPage";
 
 interface Props {
   data: JobFormData;
-  onPrevious: () => void;
+  onPrevious: (data?: Partial<JobFormData>) => void;
 }
 
 export const PublishJobStage = ({ data, onPrevious }: Props) => {
@@ -134,9 +134,9 @@ export const PublishJobStage = ({ data, onPrevious }: Props) => {
         <div>
           <h3 className="font-semibold mb-4">Hiring Pipeline</h3>
           <div className="flex items-center gap-2 overflow-x-auto pb-2">
-            {["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"].map(
+            {(data.pipeline_stages || ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"]).map(
               (stage, index, arr) => (
-                <div key={stage} className="flex items-center">
+                <div key={`${stage}-${index}`} className="flex items-center">
                   <div className="px-4 py-2 bg-primary-100 text-primary-700 rounded-lg whitespace-nowrap">
                     {stage}
                   </div>

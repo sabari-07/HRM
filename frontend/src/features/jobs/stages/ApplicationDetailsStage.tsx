@@ -4,7 +4,7 @@ import { JobFormData } from "../CreateJobPage";
 interface Props {
   data: Partial<JobFormData>;
   onNext: (data: Partial<JobFormData>) => void;
-  onPrevious: () => void;
+  onPrevious: (data?: Partial<JobFormData>) => void;
 }
 
 export const ApplicationDetailsStage = ({ data, onNext, onPrevious }: Props) => {
@@ -75,7 +75,7 @@ export const ApplicationDetailsStage = ({ data, onNext, onPrevious }: Props) => 
       <div className="flex justify-between">
         <button
           type="button"
-          onClick={onPrevious}
+          onClick={() => onPrevious()}
           className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
         >
           Previous

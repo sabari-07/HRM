@@ -37,7 +37,12 @@ export type JobFormData = {
   
   // Hiring Pipeline
   pipeline_id?: number;
-  hiring_team: Array<{ user_id: number; role: string }>;
+  pipeline_stages?: string[];  // Add this to store the actual stages
+  pipelines?: Array<{
+    id: number;
+    name: string;
+    stages: string[];
+  }>;
 };
 
 export const CreateJobPage = () => {
@@ -49,7 +54,6 @@ export const CreateJobPage = () => {
     work_mode: "In Office",
     urgent: false,
     application_questions: [],
-    hiring_team: [],
   });
 
   const stages = [
@@ -64,7 +68,10 @@ export const CreateJobPage = () => {
     setCurrentStage(currentStage + 1);
   };
 
-  const handlePrevious = () => {
+  const handlePrevious = (data?: Partial<JobFormData>) => {
+    if (data) {
+      setFormData({ ...formData, ...data });
+    }
     setCurrentStage(currentStage - 1);
   };
 

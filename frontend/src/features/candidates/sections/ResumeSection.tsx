@@ -123,7 +123,7 @@ export const ResumeSection = ({ candidate }: Props) => {
             {candidate.resume_url ? (
               <div className="border border-gray-300 rounded-lg p-4 min-h-[600px] bg-gray-50">
                 <iframe
-                  src={candidate.resume_url}
+                  src={`http://localhost:8000${candidate.resume_url}`}
                   className="w-full h-[600px]"
                   title="Resume"
                 />

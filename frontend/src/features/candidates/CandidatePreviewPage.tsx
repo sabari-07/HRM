@@ -23,6 +23,11 @@ interface Candidate {
   created_at: string;
 }
 
+interface Job {
+  id: string | number;
+  pipeline_stages?: string[];
+}
+
 type TabType = "resume" | "activities" | "interviews" | "notes" | "feedback" | "tasks" | "emails";
 
 export const CandidatePreviewPage = () => {
@@ -30,25 +35,81 @@ export const CandidatePreviewPage = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [candidate, setCandidate] = useState<Candidate | null>(null);
+  const [job, setJob] = useState<Job | null>(null);
+  const [candidatesList, setCandidatesList] = useState<string[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(-1);
   const [activeTab, setActiveTab] = useState<TabType>("resume");
   const [pipelineStatus, setPipelineStatus] = useState("Under Review");
   const [showStatusEdit, setShowStatusEdit] = useState(false);
   const [status, setStatus] = useState("Active");
 
+  // Get pipeline stages from job or use default
+  const pipelineStages = job?.pipeline_stages || ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"];
+
   // Get the referrer and job_id from location state
   const getReferrer = () => {
-    const state = location.state as { from?: string; jobId?: string } | null;
+    const state = location.state as { from?: string; jobId?: string; candidatesList?: string[] } | null;
     return state?.from || `/app/${orgSlug}/candidates`;
   };
 
   const getJobId = () => {
-    const state = location.state as { from?: string; jobId?: string } | null;
+    const state = location.state as { from?: string; jobId?: string; candidatesList?: string[] } | null;
     return state?.jobId;
+  };
+
+  const getCandidatesList = () => {
+    const state = location.state as { from?: string; jobId?: string; candidatesList?: string[] } | null;
+    return state?.candidatesList || [];
   };
 
   useEffect(() => {
     fetchCandidate();
+    
+    // Get candidates list from location state or fetch from job
+    const listFromState = getCandidatesList();
+    if (listFromState.length > 0) {
+      setCandidatesList(listFromState);
+      const index = listFromState.findIndex(id => id === candidateId);
+      setCurrentIndex(index);
+    } else {
+      // Fetch candidates list from job if available
+      const jobId = getJobId();
+      if (jobId) {
+        fetchCandidatesListFromJob(jobId);
+      }
+    }
+    
+    // Fetch job details to get pipeline stages
+    const jobId = getJobId();
+    if (jobId) {
+      fetchJobDetails(jobId);
+    }
   }, [candidateId]);
+
+  const fetchJobDetails = async (jobId: string) => {
+    try {
+      const response = await apiClient.get(`/jobs/${jobId}`, {
+        params: { org_id: "default" }
+      });
+      setJob(response.data);
+    } catch (error) {
+      console.error("Failed to fetch job details:", error);
+    }
+  };
+
+  const fetchCandidatesListFromJob = async (jobId: string) => {
+    try {
+      const response = await apiClient.get(`/jobs/${jobId}/applications`, {
+        params: { org_id: "default" }
+      });
+      const ids = response.data.map((app: any) => app.id);
+      setCandidatesList(ids);
+      const index = ids.findIndex((id: string) => id === candidateId);
+      setCurrentIndex(index);
+    } catch (error) {
+      console.error("Failed to fetch candidates list:", error);
+    }
+  };
 
   const fetchCandidate = async () => {
     try {
@@ -76,9 +137,11 @@ export const CandidatePreviewPage = () => {
   };
 
   const handleDisqualify = () => {
+    // Use the last stage from pipeline stages (typically "Disqualified")
+    const disqualifiedStage = pipelineStages[pipelineStages.length - 1];
     if (confirm("Are you sure you want to disqualify this candidate?")) {
-      setPipelineStatus("Disqualified");
-      handleStageChange("Disqualified");
+      setPipelineStatus(disqualifiedStage);
+      handleStageChange(disqualifiedStage);
     }
   };
 
@@ -104,13 +167,31 @@ export const CandidatePreviewPage = () => {
   };
 
   const handlePreviousCandidate = () => {
-    // TODO: Navigate to previous candidate
-    console.log("Previous candidate");
+    if (currentIndex > 0 && candidatesList.length > 0) {
+      const prevCandidateId = candidatesList[currentIndex - 1];
+      navigate(`/app/${orgSlug}/candidates/${prevCandidateId}`, {
+        state: {
+          from: getReferrer(),
+          jobId: getJobId(),
+          candidatesList: candidatesList
+        },
+        replace: true
+      });
+    }
   };
 
   const handleNextCandidate = () => {
-    // TODO: Navigate to next candidate
-    console.log("Next candidate");
+    if (currentIndex < candidatesList.length - 1 && candidatesList.length > 0) {
+      const nextCandidateId = candidatesList[currentIndex + 1];
+      navigate(`/app/${orgSlug}/candidates/${nextCandidateId}`, {
+        state: {
+          from: getReferrer(),
+          jobId: getJobId(),
+          candidatesList: candidatesList
+        },
+        replace: true
+      });
+    }
   };
 
   const handleUpdateStatus = () => {
@@ -157,12 +238,11 @@ export const CandidatePreviewPage = () => {
               }}
               className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             >
-              <option value="Sourced">Sourced</option>
-              <option value="Screening">Screening</option>
-              <option value="Interview">Interview</option>
-              <option value="Offered">Offered</option>
-              <option value="Hired">Hired</option>
-              <option value="Disqualified">Disqualified</option>
+              {pipelineStages.map((stage) => (
+                <option key={stage} value={stage}>
+                  {stage}
+                </option>
+              ))}
             </select>
 
             {/* Disqualify Button */}
@@ -176,14 +256,24 @@ export const CandidatePreviewPage = () => {
             {/* Navigation Arrows */}
             <button
               onClick={handlePreviousCandidate}
-              className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              disabled={currentIndex <= 0 || candidatesList.length === 0}
+              className={`p-2 border border-gray-300 rounded-lg ${
+                currentIndex <= 0 || candidatesList.length === 0
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:bg-gray-50"
+              }`}
               title="Previous Candidate"
             >
               <ChevronLeft size={20} />
             </button>
             <button
               onClick={handleNextCandidate}
-              className="p-2 border border-gray-300 rounded-lg hover:bg-gray-50"
+              disabled={currentIndex >= candidatesList.length - 1 || candidatesList.length === 0}
+              className={`p-2 border border-gray-300 rounded-lg ${
+                currentIndex >= candidatesList.length - 1 || candidatesList.length === 0
+                  ? "opacity-50 cursor-not-allowed"
+                  : "hover:bg-gray-50"
+              }`}
               title="Next Candidate"
             >
               <ChevronRight size={20} />

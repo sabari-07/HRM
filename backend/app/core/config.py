@@ -40,8 +40,13 @@ class Settings(BaseSettings):
     # AWS S3 (optional, for production)
     aws_access_key_id: str = ""
     aws_secret_access_key: str = ""
+    aws_session_token: str = ""  # For temporary credentials
     aws_s3_bucket: str = ""
     aws_region: str = "us-east-1"
+    
+    # AWS Bedrock (for AI features)
+    aws_bedrock_region: str = "us-east-1"
+    bedrock_model_id: str = "anthropic.claude-3-5-sonnet-20241022-v2:0"
 
     class Config:
         env_file = ".env"

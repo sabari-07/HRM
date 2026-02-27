@@ -5,7 +5,7 @@ import { JobFormData } from "../CreateJobPage";
 interface Props {
   data: Partial<JobFormData>;
   onNext: (data: Partial<JobFormData>) => void;
-  onPrevious: () => void;
+  onPrevious: (data?: Partial<JobFormData>) => void;
 }
 
 interface Pipeline {
@@ -16,7 +16,6 @@ interface Pipeline {
 
 export const HiringPipelineStage = ({ data, onNext, onPrevious }: Props) => {
   const [selectedPipeline, setSelectedPipeline] = useState(data.pipeline_id || 1);
-  const [hiringTeam, setHiringTeam] = useState(data.hiring_team || []);
   const [showCreatePipeline, setShowCreatePipeline] = useState(false);
   
   // Pipeline creation state
@@ -28,19 +27,26 @@ export const HiringPipelineStage = ({ data, onNext, onPrevious }: Props) => {
   const [newScreeningStage, setNewScreeningStage] = useState("");
   const [newInterviewStage, setNewInterviewStage] = useState("");
 
-  const [pipelines, setPipelines] = useState<Pipeline[]>([
-    {
-      id: 1,
-      name: "Default Hiring Pipeline",
-      stages: ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"],
-    },
-  ]);
+  // Initialize pipelines from data or use default
+  const [pipelines, setPipelines] = useState<Pipeline[]>(
+    data.pipelines || [
+      {
+        id: 1,
+        name: "Default Hiring Pipeline",
+        stages: ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"],
+      },
+    ]
+  );
 
   const currentPipeline = pipelines.find((p) => p.id === selectedPipeline) || pipelines[0];
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onNext({ pipeline_id: selectedPipeline, hiring_team: hiringTeam });
+    onNext({ 
+      pipeline_id: selectedPipeline,
+      pipeline_stages: currentPipeline.stages,  // Pass the actual stages
+      pipelines: pipelines  // Persist pipelines
+    });
   };
 
   const handleCreatePipeline = () => {
@@ -154,40 +160,6 @@ export const HiringPipelineStage = ({ data, onNext, onPrevious }: Props) => {
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Hiring Team */}
-        <div>
-          <h3 className="font-semibold mb-4">Hiring Team</h3>
-          <div className="grid grid-cols-2 gap-4 mb-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">User</label>
-              <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent">
-                <option value="">Select user</option>
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Role</label>
-              <div className="flex gap-2">
-                <select className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent">
-                  <option value="">Select role</option>
-                  <option value="recruiter">Recruiter</option>
-                  <option value="hiring_manager">Hiring Manager</option>
-                  <option value="interviewer">Interviewer</option>
-                </select>
-                <button
-                  type="button"
-                  className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {hiringTeam.length === 0 && (
-            <p className="text-gray-500 text-sm">No team members added yet.</p>
-          )}
         </div>
       </div>
 
@@ -452,7 +424,11 @@ export const HiringPipelineStage = ({ data, onNext, onPrevious }: Props) => {
       <div className="flex justify-between">
         <button
           type="button"
-          onClick={onPrevious}
+          onClick={() => onPrevious({
+            pipeline_id: selectedPipeline,
+            pipeline_stages: currentPipeline.stages,
+            pipelines: pipelines
+          })}
           className="px-6 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
         >
           Previous

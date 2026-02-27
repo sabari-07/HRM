@@ -26,6 +26,8 @@ class JobCreate(BaseModel):
     skills: Optional[list[str]] = None
     description: Optional[str] = None
     urgent: bool = False
+    pipeline_id: Optional[int] = None
+    pipeline_stages: Optional[list[str]] = None
 
 
 class JobRead(BaseModel):
@@ -44,6 +46,7 @@ class JobRead(BaseModel):
     status: str
     created_at: datetime
     urgent: bool
+    pipeline_stages: Optional[list[str]] = None
 
     class Config:
         from_attributes = True
@@ -99,6 +102,8 @@ class JobUpdate(BaseModel):
     description: Optional[str] = None
     status: Optional[str] = None
     urgent: Optional[bool] = None
+    pipeline_id: Optional[int] = None
+    pipeline_stages: Optional[list[str]] = None
 
 
 class CandidateRead(BaseModel):

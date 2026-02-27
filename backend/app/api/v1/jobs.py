@@ -54,6 +54,8 @@ def create_job(
             "description": payload.description,
             "status": "draft",
             "urgent": payload.urgent,
+            "pipeline_id": payload.pipeline_id,
+            "pipeline_stages": payload.pipeline_stages or ["Sourced", "Screening", "Interview", "Offered", "Hired", "Disqualified"],
             "created_at": datetime.now(timezone.utc),
             "updated_at": datetime.now(timezone.utc)
         }
@@ -354,13 +356,13 @@ def add_application(
     )
 
 
-@router.get("/{job_id}/applications", response_model=list[CandidateRead])
+@router.get("/{job_id}/applications")
 def list_applications(
     job_id: str,
     org_id: str = Query("default"),
     current_user = Depends(get_current_user),
-) -> list[CandidateRead]:
-    """List all candidates/applications for a job"""
+):
+    """List all candidates/applications for a job with their stages"""
     try:
         db = get_database()
         applications_collection = db.applications
@@ -380,10 +382,20 @@ def list_applications(
         for app in applications:
             candidate = candidates_collection.find_one({"_id": app["candidate_id"]})
             if candidate:
-                candidate["id"] = str(candidate["_id"])
-                candidate.pop("_id", None)
-                candidate.pop("updated_at", None)
-                result.append(CandidateRead(**candidate))
+                # Merge candidate data with application stage
+                candidate_data = {
+                    "id": str(candidate["_id"]),
+                    "name": candidate.get("name"),
+                    "email": candidate.get("email"),
+                    "phone": candidate.get("phone"),
+                    "source": candidate.get("source"),
+                    "resume_url": candidate.get("resume_url"),
+                    "resume_score": candidate.get("resume_score"),
+                    "gender": candidate.get("gender"),
+                    "current_stage": app.get("current_stage", "Sourced"),  # Include stage from application
+                    "created_at": app.get("applied_at", candidate.get("created_at")).isoformat() if isinstance(app.get("applied_at", candidate.get("created_at")), datetime) else str(app.get("applied_at", candidate.get("created_at")))
+                }
+                result.append(candidate_data)
         
         return result
     except HTTPException:
@@ -391,3 +403,64 @@ def list_applications(
     except Exception as e:
         print(f"Error listing applications: {str(e)}")
         raise HTTPException(status_code=500, detail=f"Failed to list applications: {str(e)}")
+
+
+
+@router.patch("/{job_id}/applications/{candidate_id}/stage")
+def update_application_stage(
+    job_id: str,
+    candidate_id: str,
+    stage: str = Query(..., description="New stage for the candidate"),
+    org_id: str = Query("default"),
+    current_user = Depends(get_current_user),
+) -> dict:
+    """Update the stage of a candidate's application"""
+    try:
+        db = get_database()
+        applications_collection = db.applications
+        
+        try:
+            job_object_id = ObjectId(job_id)
+            candidate_object_id = ObjectId(candidate_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Invalid ID format: {str(e)}")
+        
+        # First, check if the application exists
+        application = applications_collection.find_one({
+            "job_id": job_object_id,
+            "candidate_id": candidate_object_id,
+            "org_id": org_id
+        })
+        
+        if not application:
+            # If not found, create a new application entry with the stage
+            application_doc = {
+                "org_id": org_id,
+                "candidate_id": candidate_object_id,
+                "job_id": job_object_id,
+                "status": "applied",
+                "current_stage": stage,
+                "applied_at": datetime.now(timezone.utc),
+                "created_at": datetime.now(timezone.utc),
+                "updated_at": datetime.now(timezone.utc)
+            }
+            applications_collection.insert_one(application_doc)
+            return {"message": "Application created with stage", "stage": stage}
+        
+        # Update existing application
+        result = applications_collection.update_one(
+            {"_id": application["_id"]},
+            {
+                "$set": {
+                    "current_stage": stage,
+                    "updated_at": datetime.now(timezone.utc)
+                }
+            }
+        )
+        
+        return {"message": "Stage updated successfully", "stage": stage}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error updating stage: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update stage: {str(e)}")
